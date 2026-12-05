@@ -1,174 +1,598 @@
 <!DOCTYPE html>
-<html lang="en" class="light"><head><script>(function(){
-function slug(s){
-  try{return s.trim().toLowerCase().replace(/[^\p{L}\p{N}\s_-]/gu,'').replace(/\s+/g,'-');}
-  catch(e){return s.trim().toLowerCase().replace(/[^a-z0-9\s_-]/g,'').replace(/\s+/g,'-');}
-}
-function findHashTarget(hash){
-  if(!hash||hash==='#')return null;
-  var raw=hash.charAt(0)==='#'?hash.slice(1):hash;
-  var dec=raw;
-  try{dec=decodeURIComponent(raw);}catch(e){}
-  var el=document.getElementById(raw)||document.getElementById(dec);
-  if(el)return el;
-  try{
-    if(typeof CSS!=='undefined'&&CSS.escape){
-      el=document.querySelector('[name="'+CSS.escape(raw)+'"]')||
-         document.querySelector('[name="'+CSS.escape(dec)+'"]');
-    }else{
-      var named=document.getElementsByName(raw);
-      if(named&&named.length>0)return named[0];
-    }
-  }catch(e){}
-  if(el)return el;
-  var targetSlug=slug(dec);
-  if(targetSlug){
-    var headings=document.querySelectorAll('h1,h2,h3,h4,h5,h6');
-    for(var i=0;i<headings.length;i++){
-      if(slug(headings[i].textContent||'')===targetSlug)return headings[i];
-    }
-  }
-  return null;
-}
-function getInPageHash(a,href){
-  if(href.charAt(0)==='#')return href;
-  try{
-    var u=new URL(href,window.location.href);
-    if(u.hash&&u.origin===window.location.origin&&u.pathname===window.location.pathname){
-      return u.hash;
-    }
-  }catch(e){}
-  return null;
-}
-function findAnchor(target){
-  var el=target instanceof Element?target:(target&&target.parentElement?target.parentElement:null);
-  return el&&typeof el.closest==='function'?el.closest('a'):null;
-}
-function configureAnchor(a){
-  var href=a.getAttribute('href');
-  if(!href||href.trim().toLowerCase().indexOf('javascript:')===0||a.hasAttribute('download'))return;
-  if(getInPageHash(a,href)!==null)return;
-  var t=a.getAttribute('target');
-  if(!t||t.toLowerCase()!=='_blank'){a.setAttribute('target','_blank');}
-  if(!a.getAttribute('rel')){a.setAttribute('rel','noopener noreferrer');}
-}
-function configureAllAnchors(){
-  var anchors=document.querySelectorAll('a[href]');
-  for(var i=0;i<anchors.length;i++){configureAnchor(anchors[i]);}
-}
-function postOpenLink(rawUrl){
-  if(typeof rawUrl!=='string'||!rawUrl)return false;
-  try{
-    var u=new URL(rawUrl,document.baseURI);
-    if(u.protocol!=='http:'&&u.protocol!=='https:')return false;
-    window.parent.postMessage({'type':'robinCanvasOpenLink','url':u.href},'*');
-    return true;
-  }catch(e){return false;}
-}
-var nativeOpen=window.open;
-window.open=function(url){
-  if(url!==undefined&&url!==null&&postOpenLink(String(url)))return null;
-  return nativeOpen.apply(window,arguments);
-};
-if(document.readyState==='loading'){
-  document.addEventListener('DOMContentLoaded',configureAllAnchors,{once:true});
-}else{
-  configureAllAnchors();
-}
-document.addEventListener('click',function(event){
-  var a=findAnchor(event.target);
-  if(a)configureAnchor(a);
-},{capture:true});
-document.addEventListener('click',function(event){
-  if(event.defaultPrevented)return;
-  var a=findAnchor(event.target);
-  if(!a)return;
-  var href=a.getAttribute('href');
-  if(!href||href.trim().toLowerCase().indexOf('javascript:')===0||a.hasAttribute('download'))return;
-  var hash=getInPageHash(a,href);
-  if(hash===null){
-    if(postOpenLink(a.href))event.preventDefault();
-    return;
-  }
-  event.preventDefault();
-  if(hash==='#'){window.scrollTo({top:0,behavior:'smooth'});return;}
-  var targetEl=findHashTarget(hash);
-  if(targetEl){targetEl.scrollIntoView({behavior:'smooth',block:'start'});}
-});
-})();</script>
-  <meta charset="UTF-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <meta name="theme-color" content="#059669">
-  <meta name="mobile-web-app-capable" content="yes">
-  <meta name="apple-mobile-web-app-capable" content="yes">
-  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
-  <meta name="apple-mobile-web-app-title" content="PortfolioPulse">
-  <title>PortfolioPulse — Investment Portfolio &amp; Google Drive Sync</title>
-
-  <!-- Fonts: Inter -->
-  <link rel="preconnect" href="https://fonts.googleapis.com">
-  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin="">
-  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&amp;display=swap" rel="stylesheet">
-
-  <!-- Tailwind CSS -->
-  <script src="https://cdn.tailwindcss.com"></script>
-  <script>
-    tailwind.config = {
-      darkMode: 'class',
-      theme: {
-        extend: {
-          fontFamily: {
-            sans: ['Inter', 'system-ui', '-apple-system', 'sans-serif'],
-          },
-          colors: {
-            brand: {
-              50: '#ecfdf5',
-              100: '#d1fae5',
-              500: '#10b981',
-              600: '#059669',
-              700: '#047857',
-            }
-          }
-        }
-      }
-    };
-  </script>
-
-  <!-- Chart.js CDN -->
-  <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.4/dist/chart.umd.min.js"></script>
-  <!-- Lucide Icons CDN -->
-  <script src="https://unpkg.com/lucide@latest"></script>
-  <!-- Google Identity Services (for Direct Google Drive API OAuth) -->
-  <script src="https://accounts.google.com/gsi/client" async="" defer=""></script>
-
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <meta name="theme-color" content="#0f172a" />
+  <meta name="mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+  <meta name="apple-mobile-web-app-title" content="PortfolioPulse" />
+  <title>PortfolioPulse — Investment Tracker</title>
+  <script src="https://cdn.jsdelivr.net/npm/chart.js@4.6.2/dist/chart.umd.min.js"></script>
+  <script src="https://accounts.google.com/gsi/client" async defer></script>
   <style>
+    :root {
+      --bg: #f8fafc; --card: #ffffff; --text: #0f172a; --muted: #64748b;
+      --border: #e2e8f0; --accent: #2563eb; --accent-soft: #dbeafe;
+      --green: #16a34a; --green-soft: #dcfce7; --red: #dc2626; --red-soft: #fee2e2;
+      --shadow: 0 1px 3px rgba(15,23,42,.08);
+    }
+    [data-theme="dark"] {
+      --bg: #0b1120; --card: #111827; --text: #f1f5f9; --muted: #94a3b8;
+      --border: #1f2937; --accent: #3b82f6; --accent-soft: #1e3a8a;
+      --green: #22c55e; --green-soft: #14532d; --red: #f87171; --red-soft: #7f1d1d;
+      --shadow: 0 1px 4px rgba(0,0,0,.4);
+    }
+    * { box-sizing: border-box; margin: 0; padding: 0; }
     body {
-      font-family: 'Inter', system-ui, -apple-system, sans-serif;
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+      background: var(--bg); color: var(--text); line-height: 1.45;
+      padding-bottom: 40px; font-variant-numeric: tabular-nums;
     }
-    .tabular-nums {
-      font-variant-numeric: tabular-nums;
+    header {
+      position: sticky; top: 0; z-index: 20; background: var(--card);
+      border-bottom: 1px solid var(--border); padding: 12px 16px;
+      display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px;
     }
-    /* Custom scrollbar for clean financial tables */
-    ::-webkit-scrollbar {
-      width: 6px;
-      height: 6px;
+    .brand { display: flex; align-items: center; gap: 10px; }
+    .logo {
+      width: 34px; height: 34px; border-radius: 10px; background: var(--accent);
+      color: #fff; font-weight: 700; display: grid; place-items: center; font-size: 16px;
     }
-    ::-webkit-scrollbar-track {
-      background: transparent;
+    .brand h1 { font-size: 17px; font-weight: 700; }
+    .brand small { display: block; font-size: 11px; color: var(--muted); }
+    .actions { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
+    button, select, input {
+      font: inherit; color: var(--text); background: var(--card);
+      border: 1px solid var(--border); border-radius: 8px; padding: 7px 11px; font-size: 13px;
     }
-    ::-webkit-scrollbar-thumb {
-      background: rgba(148, 163, 184, 0.4);
-      border-radius: 9999px;
+    button { cursor: pointer; font-weight: 600; transition: opacity .15s; }
+    button:active { opacity: .75; }
+    .btn-primary { background: var(--accent); color: #fff; border-color: var(--accent); }
+    .btn-green { background: var(--green); color: #fff; border-color: var(--green); }
+    .btn-danger { color: var(--red); border-color: var(--red-soft); }
+    .btn-sm { padding: 4px 8px; font-size: 12px; }
+    .container { max-width: 1160px; margin: 0 auto; padding: 14px; }
+    .kpi-grid {
+      display: grid; grid-template-columns: repeat(auto-fit, minmax(165px, 1fr));
+      gap: 10px; margin-bottom: 16px;
     }
-    ::-webkit-scrollbar-thumb:hover {
-      background: rgba(100, 116, 139, 0.6);
+    .card {
+      background: var(--card); border: 1px solid var(--border);
+      border-radius: 12px; padding: 14px; box-shadow: var(--shadow);
     }
-    @keyframes fadeSlideUp {
-      from { opacity: 0; transform: translateY(10px); }
-      to { opacity: 1; transform: translateY(0); }
+    .kpi-label { font-size: 12px; color: var(--muted); margin-bottom: 4px; }
+    .kpi-value { font-size: 20px; font-weight: 700; }
+    .kpi-sub { font-size: 12px; margin-top: 3px; font-weight: 600; }
+    .pos { color: var(--green); } .neg { color: var(--red); }
+    .badge {
+      display: inline-block; padding: 2px 7px; border-radius: 99px; font-size: 11px; font-weight: 600;
+      background: var(--accent-soft); color: var(--accent);
     }
-    .animate-modal {
-      animation: fadeSlideUp 0.2s ease-out forwards;
+    .badge.pos { background: var(--green-soft); color: var(--green); }
+    .badge.neg { background: var(--red-soft); color: var(--red); }
+    .charts-grid {
+      display: grid; grid-template-columns: repeat(auto-fit, minmax(300px, 1fr));
+      gap: 12px; margin-bottom: 16px;
+    }
+    .chart-head {
+      display: flex; justify-content: space-between; align-items: center;
+      gap: 8px; margin-bottom: 10px; flex-wrap: wrap;
+    }
+    .chart-head h2 { font-size: 14px; font-weight: 700; }
+    .chart-box { position: relative; height: 240px; width: 100%; }
+    .tabs { display: flex; gap: 6px; margin-bottom: 12px; overflow-x: auto; }
+    .tab-btn.active { background: var(--accent); color: #fff; border-color: var(--accent); }
+    .toolbar {
+      display: flex; flex-wrap: wrap; gap: 8px; justify-content: space-between;
+      align-items: center; margin-bottom: 10px;
+    }
+    .toolbar-group { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
+    .table-wrap { overflow-x: auto; -webkit-overflow-scrolling: touch; }
+    table { width: 100%; border-collapse: collapse; font-size: 13px; min-width: 640px; }
+    th, td { padding: 10px 8px; text-align: left; border-bottom: 1px solid var(--border); }
+    th { font-size: 11px; text-transform: uppercase; color: var(--muted); cursor: pointer; user-select: none; }
+    td.num, th.num { text-align: right; }
+    .cmp-input { width: 82px; text-align: right; padding: 4px 6px; font-size: 12px; }
+    .modal-bg {
+      position: fixed; inset: 0; background: rgba(15,23,42,.6); z-index: 50;
+      display: none; align-items: center; justify-content: center; padding: 14px;
+    }
+    .modal-bg.open { display: flex; }
+    .modal {
+      background: var(--card); border: 1px solid var(--border); border-radius: 14px;
+      width: 100%; max-width: 460px; max-height: 90vh; overflow-y: auto; padding: 18px;
+    }
+    .modal-head { display: flex; justify-content: space-between; align-items: center; margin-bottom: 12px; }
+    .modal-head h3 { font-size: 16px; }
+    .form-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+    .form-full { grid-column: 1 / -1; }
+    label { display: block; font-size: 12px; color: var(--muted); margin-bottom: 4px; }
+    .form-grid input, .form-grid select { width: 100%; }
+    .status-bar {
+      font-size: 12px; padding: 8px 10px; border-radius: 8px; background: var(--bg);
+      border: 1px solid var(--border); margin: 10px 0; word-break: break-word;
+    }
+    .pill-group { display: inline-flex; gap: 4px; }
+    .pill-group button { padding: 4px 8px; font-size: 11px; }
+    .pill-group button.active { background: var(--accent); color: #fff; border-color: var(--accent); }
+    .hidden { display: none !important; }
+    .toast {
+      position: fixed; bottom: 18px; left: 50%; transform: translateX(-50%);
+      background: #0f172a; color: #fff; padding: 9px 16px; border-radius: 99px;
+      font-size: 13px; z-index: 80; display: none; box-shadow: 0 4px 14px rgba(0,0,0,.3);
     }
   </style>
-<style>*, ::before, ::after{--tw-border-spacing-x:0;--tw-border-spacing-y:0;--tw-translate-x:0;--tw-translate-y:0;--tw-rotate:0;--tw-skew-x:0;--tw-skew-y:0;--tw-scale-x:1;--tw-scale-y:1;--tw-pan-x: ;--tw-pan-y: ;--tw-pinch-zoom: ;--tw-scroll-snap-strictness:proximity;--tw-gradient-from-position: ;--tw-gradient-via-position: ;--tw-gradient-to-position: ;--tw-ordinal: ;--tw-slashed-zero: ;--tw-numeric-figure: ;--tw-numeric-spacing: ;--tw-numeric-fraction: ;--tw-ring-inset: ;--tw-ring-offset-width:0px;--tw-ring-offset-color:#fff;--tw-ring-color:rgb(59 130 246 / 0.5);--tw-ring-offset-shadow:0 0 #0000;--tw-ring-shadow:0 0 #0000;--tw-shadow:0 0 #0000;--tw-shadow-colored:0 0 #0000;--tw-blur: ;--tw-brightness: ;--tw-contrast: ;--tw-grayscale: ;--tw-hue-rotate: ;--tw-invert: ;--tw-saturate: ;--tw-sepia: ;--tw-drop-shadow: ;--tw-backdrop-blur: ;--tw-backdrop-brightness: ;--tw-backdrop-contrast: ;--tw-backdrop-grayscale: ;--tw-backdrop-hue-rotate: ;--tw-backdrop-invert: ;--tw-backdrop-opacity: ;--tw-backdrop-saturate: ;--tw-backdrop-sepia: ;--tw-contain-size: ;--tw-contain-layout: ;--tw-contain-paint: ;--tw-contain-style: }::backdrop{--tw-border-spacing-x:0;--tw-border-spacing-y:0;--tw-translate-x:0;--tw-translate-y:0;--tw-rotate:0;--tw-skew-x:0;--tw-skew-y:0;--tw-scale-x:1;--tw-scale-y:1;--tw-pan-x: ;--tw-pan-y: ;--tw-pinch-zoom: ;--tw-scroll-snap-strictness:proximity;--tw-gradient-from-position: ;--tw-gradient-via-position: ;--tw-gradient-to-position: ;--tw-ordinal: ;--tw-slashed-zero: ;--tw-numeric-figure: ;--tw-numeric-spacing: ;--tw-numeric-fraction: ;--tw-ring-inset: ;--tw-ring-offset-width:0px;--tw-ring-offset-color:#fff;--tw-ring-color:rgb(59 130 246 / 0.5);--tw-ring-offset-shadow:0 0 #0000;--tw-ring-shadow:0 0 #0000;--tw-shadow:0 0 #0000;--tw-shadow-colored:0 0 #0000;--tw-blur: ;--tw-brightness: ;--tw-contrast: ;--tw-grayscale: ;--tw-hue-rotate: ;--tw-invert: ;--tw-saturate: ;--tw-sepia: ;--tw-drop-shadow: ;--tw-backdrop-blur: ;--tw-backdrop-brightness: ;--tw-backdrop-contrast: ;--tw-backdrop-grayscale: ;--tw-backdrop-hue-rotate: ;--tw-backdrop-invert: ;--tw-backdrop-opacity: ;--tw-backdrop-saturate: ;--tw-backdrop-sepia: ;--tw-contain-size: ;--tw-contain-layout: ;--tw-contain-paint: ;--tw-contain-style: }/* ! tailwindcss v3.4.17 | MIT License | https://tailwindcss.com */*,::after,::before{box-sizing:border-box;border-width:0;border-style:solid;border-color:#e5e7eb}::after,::before{--tw-content:''}:host,html{line-height:1.5;-webkit-text-size-adjust:100%;-moz-tab-size:4;tab-size:4;font-family:Inter, system-ui, -apple-system, sans-serif;font-feature-settings:normal;font-variation-settings:normal;-webkit-tap-highlight-color:transparent}body{margin:0;line-height:inherit}hr{height:0;color:inherit;border-top-width:1px}abbr:where([title]){-webkit-text-decoration:underline dotted;text-decoration:underline dotted}h1,h2,h3,h4,h5,h6{font-size:inherit;font-weight:inherit}a{color:inherit;text-decoration:inherit}b,strong{font-weight:bolder}code,kbd,pre,samp{font-family:ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, "Liberation Mono", "Courier New", monospace;font-feature-settings:normal;font-variation-settings:normal;font-size:1em}small{font-size:80%}sub,sup{font-size:75%;line-height:0;position:relative;vertical-align:baseline}sub{bottom:-.25em}sup{top:-.5em}table{text-indent:0;border-color:inherit;border-collapse:collapse}button,input,optgroup,select,textarea{font-family:inherit;font-feature-settings:inherit;font-variation-settings:inherit;font-size:100%;font-weight:inherit;line-height:inherit;letter-spacing:inherit;color:inherit;margin:0;padding:0}button,select{text-transform:none}button,input:where([type=button]),input:where([type=reset]),input:where([type=submit]){-webkit-appearance:button;background-color:transparent;background-image:none}:-moz-focusring{outline:auto}:-moz-ui-invalid{box-shadow:none}progress{vertical-align:baseline}::-webkit-inner-spin-button,::-webkit-outer-spin-button{height:auto}[type=search]{-webkit-appearance:textfield;outline-offset:-2px}::-webkit-search-decoration{-webkit-appearance:none}::-webkit-file-upload-button{-webkit-appearance:button;font:inherit}summary{display:list-item}blockquote,dd,dl,figure,h1,h2,h3,h4,h5,h6,hr,p,pre{margin:0}fieldset{margin:0;padding:0}legend{padding:0}menu,ol,ul{list-style:none;margin:0;padding:0}dialog{padding:0}textarea{resize:vertical}input::placeholder,textarea::placeholder{opacity:1;color:#9ca3af}[role=button],button{cursor:pointer}:disabled{cursor:default}audio,canvas,embed,iframe,img,object,svg,video{display:block;vertical-align:middle}img,video{max-width:100%;height:auto}[hidden]:where(:not([hidden=until-found])){display:none}.pointer-events-none{pointer-events:none}.fixed{position:fixed}.absolute{position:absolute}.relative{position:relative}.sticky{position:sticky}.inset-0{inset:0px}.bottom-4{bottom:1rem}.left-3{left:0.75rem}.right-4{right:1rem}.top-0{top:0px}.top-1\/2{top:50%}.z-30{z-index:30}.z-50{z-index:50}.mx-auto{margin-left:auto;margin-right:auto}.-mb-px{margin-bottom:-1px}.mb-1{margin-bottom:0.25rem}.mb-1\.5{margin-bottom:0.375rem}.mb-2{margin-bottom:0.5rem}.mb-3{margin-bottom:0.75rem}.mb-4{margin-bottom:1rem}.ml-0\.5{margin-left:0.125rem}.ml-1{margin-left:0.25rem}.ml-auto{margin-left:auto}.mt-0\.5{margin-top:0.125rem}.mt-1{margin-top:0.25rem}.mt-2\.5{margin-top:0.625rem}.mt-3{margin-top:0.75rem}.block{display:block}.flex{display:flex}.inline-flex{display:inline-flex}.grid{display:grid}.hidden{display:none}.h-1\.5{height:0.375rem}.h-2{height:0.5rem}.h-3{height:0.75rem}.h-3\.5{height:0.875rem}.h-4{height:1rem}.h-5{height:1.25rem}.h-8{height:2rem}.h-9{height:2.25rem}.h-\[195px\]{height:195px}.h-\[270px\]{height:270px}.h-\[280px\]{height:280px}.h-2\.5{height:0.625rem}.max-h-\[115px\]{max-height:115px}.max-h-\[90vh\]{max-height:90vh}.min-h-screen{min-height:100vh}.w-1\.5{width:0.375rem}.w-2{width:0.5rem}.w-3{width:0.75rem}.w-3\.5{width:0.875rem}.w-4{width:1rem}.w-5{width:1.25rem}.w-8{width:2rem}.w-9{width:2.25rem}.w-full{width:100%}.w-11{width:2.75rem}.w-2\.5{width:0.625rem}.min-w-\[220px\]{min-width:220px}.min-w-0{min-width:0px}.max-w-2xl{max-width:42rem}.max-w-7xl{max-width:80rem}.max-w-lg{max-width:32rem}.max-w-md{max-width:28rem}.max-w-sm{max-width:24rem}.max-w-\[180px\]{max-width:180px}.max-w-\[200px\]{max-width:200px}.flex-1{flex:1 1 0%}.shrink-0{flex-shrink:0}.border-collapse{border-collapse:collapse}.-translate-y-1\/2{--tw-translate-y:-50%;transform:translate(var(--tw-translate-x), var(--tw-translate-y)) rotate(var(--tw-rotate)) skewX(var(--tw-skew-x)) skewY(var(--tw-skew-y)) scaleX(var(--tw-scale-x)) scaleY(var(--tw-scale-y))}.cursor-pointer{cursor:pointer}.select-none{-webkit-user-select:none;user-select:none}.list-inside{list-style-position:inside}.list-decimal{list-style-type:decimal}.grid-cols-1{grid-template-columns:repeat(1, minmax(0, 1fr))}.grid-cols-2{grid-template-columns:repeat(2, minmax(0, 1fr))}.grid-cols-3{grid-template-columns:repeat(3, minmax(0, 1fr))}.flex-col{flex-direction:column}.flex-wrap{flex-wrap:wrap}.items-center{align-items:center}.justify-end{justify-content:flex-end}.justify-center{justify-content:center}.justify-between{justify-content:space-between}.gap-1{gap:0.25rem}.gap-1\.5{gap:0.375rem}.gap-2{gap:0.5rem}.gap-2\.5{gap:0.625rem}.gap-3{gap:0.75rem}.gap-4{gap:1rem}.gap-6{gap:1.5rem}.space-y-1 > :not([hidden]) ~ :not([hidden]){--tw-space-y-reverse:0;margin-top:calc(0.25rem * calc(1 - var(--tw-space-y-reverse)));margin-bottom:calc(0.25rem * var(--tw-space-y-reverse))}.space-y-1\.5 > :not([hidden]) ~ :not([hidden]){--tw-space-y-reverse:0;margin-top:calc(0.375rem * calc(1 - var(--tw-space-y-reverse)));margin-bottom:calc(0.375rem * var(--tw-space-y-reverse))}.space-y-2\.5 > :not([hidden]) ~ :not([hidden]){--tw-space-y-reverse:0;margin-top:calc(0.625rem * calc(1 - var(--tw-space-y-reverse)));margin-bottom:calc(0.625rem * var(--tw-space-y-reverse))}.space-y-3 > :not([hidden]) ~ :not([hidden]){--tw-space-y-reverse:0;margin-top:calc(0.75rem * calc(1 - var(--tw-space-y-reverse)));margin-bottom:calc(0.75rem * var(--tw-space-y-reverse))}.space-y-4 > :not([hidden]) ~ :not([hidden]){--tw-space-y-reverse:0;margin-top:calc(1rem * calc(1 - var(--tw-space-y-reverse)));margin-bottom:calc(1rem * var(--tw-space-y-reverse))}.space-y-5 > :not([hidden]) ~ :not([hidden]){--tw-space-y-reverse:0;margin-top:calc(1.25rem * calc(1 - var(--tw-space-y-reverse)));margin-bottom:calc(1.25rem * var(--tw-space-y-reverse))}.space-y-6 > :not([hidden]) ~ :not([hidden]){--tw-space-y-reverse:0;margin-top:calc(1.5rem * calc(1 - var(--tw-space-y-reverse)));margin-bottom:calc(1.5rem * var(--tw-space-y-reverse))}.divide-y > :not([hidden]) ~ :not([hidden]){--tw-divide-y-reverse:0;border-top-width:calc(1px * calc(1 - var(--tw-divide-y-reverse)));border-bottom-width:calc(1px * var(--tw-divide-y-reverse))}.divide-slate-100 > :not([hidden]) ~ :not([hidden]){--tw-divide-opacity:1;border-color:rgb(241 245 249 / var(--tw-divide-opacity, 1))}.overflow-hidden{overflow:hidden}.overflow-x-auto{overflow-x:auto}.overflow-y-auto{overflow-y:auto}.truncate{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.whitespace-nowrap{white-space:nowrap}.rounded{border-radius:0.25rem}.rounded-2xl{border-radius:1rem}.rounded-full{border-radius:9999px}.rounded-lg{border-radius:0.5rem}.rounded-md{border-radius:0.375rem}.rounded-xl{border-radius:0.75rem}.border{border-width:1px}.border-b{border-bottom-width:1px}.border-b-2{border-bottom-width:2px}.border-t{border-top-width:1px}.border-emerald-200{--tw-border-opacity:1;border-color:rgb(167 243 208 / var(--tw-border-opacity, 1))}.border-emerald-600{--tw-border-opacity:1;border-color:rgb(5 150 105 / var(--tw-border-opacity, 1))}.border-indigo-200{--tw-border-opacity:1;border-color:rgb(199 210 254 / var(--tw-border-opacity, 1))}.border-indigo-200\/80{border-color:rgb(199 210 254 / 0.8)}.border-slate-100{--tw-border-opacity:1;border-color:rgb(241 245 249 / var(--tw-border-opacity, 1))}.border-slate-200{--tw-border-opacity:1;border-color:rgb(226 232 240 / var(--tw-border-opacity, 1))}.border-slate-200\/80{border-color:rgb(226 232 240 / 0.8)}.border-slate-300{--tw-border-opacity:1;border-color:rgb(203 213 225 / var(--tw-border-opacity, 1))}.border-transparent{border-color:transparent}.bg-amber-100{--tw-bg-opacity:1;background-color:rgb(254 243 199 / var(--tw-bg-opacity, 1))}.bg-amber-50{--tw-bg-opacity:1;background-color:rgb(255 251 235 / var(--tw-bg-opacity, 1))}.bg-amber-500{--tw-bg-opacity:1;background-color:rgb(245 158 11 / var(--tw-bg-opacity, 1))}.bg-emerald-100{--tw-bg-opacity:1;background-color:rgb(209 250 229 / var(--tw-bg-opacity, 1))}.bg-emerald-50{--tw-bg-opacity:1;background-color:rgb(236 253 245 / var(--tw-bg-opacity, 1))}.bg-emerald-50\/70{background-color:rgb(236 253 245 / 0.7)}.bg-emerald-500{--tw-bg-opacity:1;background-color:rgb(16 185 129 / var(--tw-bg-opacity, 1))}.bg-emerald-600{--tw-bg-opacity:1;background-color:rgb(5 150 105 / var(--tw-bg-opacity, 1))}.bg-indigo-100{--tw-bg-opacity:1;background-color:rgb(224 231 255 / var(--tw-bg-opacity, 1))}.bg-indigo-50{--tw-bg-opacity:1;background-color:rgb(238 242 255 / var(--tw-bg-opacity, 1))}.bg-indigo-50\/40{background-color:rgb(238 242 255 / 0.4)}.bg-indigo-500{--tw-bg-opacity:1;background-color:rgb(99 102 241 / var(--tw-bg-opacity, 1))}.bg-indigo-600{--tw-bg-opacity:1;background-color:rgb(79 70 229 / var(--tw-bg-opacity, 1))}.bg-rose-600{--tw-bg-opacity:1;background-color:rgb(225 29 72 / var(--tw-bg-opacity, 1))}.bg-sky-100{--tw-bg-opacity:1;background-color:rgb(224 242 254 / var(--tw-bg-opacity, 1))}.bg-slate-100{--tw-bg-opacity:1;background-color:rgb(241 245 249 / var(--tw-bg-opacity, 1))}.bg-slate-200{--tw-bg-opacity:1;background-color:rgb(226 232 240 / var(--tw-bg-opacity, 1))}.bg-slate-50{--tw-bg-opacity:1;background-color:rgb(248 250 252 / var(--tw-bg-opacity, 1))}.bg-slate-50\/70{background-color:rgb(248 250 252 / 0.7)}.bg-slate-50\/90{background-color:rgb(248 250 252 / 0.9)}.bg-slate-950\/60{background-color:rgb(2 6 23 / 0.6)}.bg-white{--tw-bg-opacity:1;background-color:rgb(255 255 255 / var(--tw-bg-opacity, 1))}.bg-white\/80{background-color:rgb(255 255 255 / 0.8)}.bg-white\/90{background-color:rgb(255 255 255 / 0.9)}.bg-rose-50{--tw-bg-opacity:1;background-color:rgb(255 241 242 / var(--tw-bg-opacity, 1))}.bg-slate-200\/70{background-color:rgb(226 232 240 / 0.7)}.bg-gradient-to-br{background-image:linear-gradient(to bottom right, var(--tw-gradient-stops))}.from-emerald-500{--tw-gradient-from:#10b981 var(--tw-gradient-from-position);--tw-gradient-to:rgb(16 185 129 / 0) var(--tw-gradient-to-position);--tw-gradient-stops:var(--tw-gradient-from), var(--tw-gradient-to)}.to-indigo-600{--tw-gradient-to:#4f46e5 var(--tw-gradient-to-position)}.p-0\.5{padding:0.125rem}.p-1{padding:0.25rem}.p-1\.5{padding:0.375rem}.p-2{padding:0.5rem}.p-3{padding:0.75rem}.p-3\.5{padding:0.875rem}.p-4{padding:1rem}.p-5{padding:1.25rem}.p-2\.5{padding:0.625rem}.px-1\.5{padding-left:0.375rem;padding-right:0.375rem}.px-2{padding-left:0.5rem;padding-right:0.5rem}.px-2\.5{padding-left:0.625rem;padding-right:0.625rem}.px-3{padding-left:0.75rem;padding-right:0.75rem}.px-3\.5{padding-left:0.875rem;padding-right:0.875rem}.px-4{padding-left:1rem;padding-right:1rem}.px-5{padding-left:1.25rem;padding-right:1.25rem}.py-0\.5{padding-top:0.125rem;padding-bottom:0.125rem}.py-1{padding-top:0.25rem;padding-bottom:0.25rem}.py-1\.5{padding-top:0.375rem;padding-bottom:0.375rem}.py-2{padding-top:0.5rem;padding-bottom:0.5rem}.py-2\.5{padding-top:0.625rem;padding-bottom:0.625rem}.py-3{padding-top:0.75rem;padding-bottom:0.75rem}.py-4{padding-top:1rem;padding-bottom:1rem}.py-6{padding-top:1.5rem;padding-bottom:1.5rem}.pb-1{padding-bottom:0.25rem}.pl-9{padding-left:2.25rem}.pr-1{padding-right:0.25rem}.pr-3{padding-right:0.75rem}.pt-1{padding-top:0.25rem}.pt-2{padding-top:0.5rem}.pt-3{padding-top:0.75rem}.pr-2{padding-right:0.5rem}.text-left{text-align:left}.text-right{text-align:right}.font-mono{font-family:ui-monospace, SFMono-Regular, 
+</head>
+<body>
+  <header>
+    <div class="brand">
+      <div class="logo">P</div>
+      <div>
+        <h1>PortfolioPulse</h1>
+        <small id="syncBadge">Local storage active</small>
+      </div>
+    </div>
+    <div class="actions">
+      <button id="currencyBtn" onclick="toggleCurrency()">₹ INR</button>
+      <button id="themeBtn" onclick="toggleTheme()">Dark</button>
+      <button class="btn-green" onclick="openModal('driveModal')">Drive Sync</button>
+      <button class="btn-primary" onclick="openHoldingModal()">+ Holding</button>
+    </div>
+  </header>
+
+  <main class="container">
+    <section class="kpi-grid" id="kpiGrid"></section>
+
+    <section class="charts-grid">
+      <div class="card">
+        <div class="chart-head">
+          <h2>Portfolio vs. Invested</h2>
+          <div class="pill-group" id="rangePills">
+            <button onclick="setRange('6M')" data-r="6M">6M</button>
+            <button onclick="setRange('1Y')" data-r="1Y">1Y</button>
+            <button onclick="setRange('ALL')" data-r="ALL" class="active">ALL</button>
+          </div>
+        </div>
+        <div class="chart-box"><canvas id="growthChart"></canvas></div>
+      </div>
+
+      <div class="card">
+        <div class="chart-head">
+          <h2>Allocation</h2>
+          <div class="pill-group" id="allocPills">
+            <button onclick="setAlloc('category')" data-a="category" class="active">Category</button>
+            <button onclick="setAlloc('sector')" data-a="sector">Sector</button>
+            <button onclick="setAlloc('broker')" data-a="broker">Broker</button>
+          </div>
+        </div>
+        <div class="chart-box"><canvas id="allocChart"></canvas></div>
+      </div>
+
+      <div class="card">
+        <div class="chart-head">
+          <h2>Holdings Performance</h2>
+          <div class="pill-group" id="perfPills">
+            <button onclick="setPerf('pct')" data-p="pct" class="active">Return %</button>
+            <button onclick="setPerf('abs')" data-p="abs">P&L</button>
+          </div>
+        </div>
+        <div class="chart-box"><canvas id="perfChart"></canvas></div>
+      </div>
+    </section>
+
+    <div class="tabs">
+      <button class="tab-btn active" data-tab="holdings" onclick="switchTab('holdings')">Holdings</button>
+      <button class="tab-btn" data-tab="transactions" onclick="switchTab('transactions')">Transactions</button>
+      <button class="tab-btn" data-tab="history" onclick="switchTab('history')">Monthly Snapshots</button>
+    </div>
+
+    <section id="tab-holdings" class="card">
+      <div class="toolbar">
+        <div class="toolbar-group">
+          <input id="searchInput" placeholder="Search symbol, name, broker..." oninput="renderTables()" />
+          <select id="catFilter" onchange="renderTables()">
+            <option value="ALL">All Categories</option>
+            <option>Equity</option><option>ETF</option><option>Mutual Fund</option>
+            <option>Gold/Silver</option><option>Debt/FD</option><option>US Equity</option>
+          </select>
+        </div>
+        <div class="toolbar-group">
+          <button onclick="openTxModal()">+ Log Buy/Sell</button>
+          <button onclick="recordSnapshot()">Record Snapshot</button>
+        </div>
+      </div>
+      <div class="table-wrap">
+        <table>
+          <thead>
+            <tr>
+              <th onclick="sortBy('name')">Asset</th>
+              <th onclick="sortBy('category')">Category / Broker</th>
+              <th class="num" onclick="sortBy('qty')">Qty</th>
+              <th class="num" onclick="sortBy('avgPrice')">Avg Price</th>
+              <th class="num" onclick="sortBy('cmp')">CMP (Edit)</th>
+              <th class="num" onclick="sortBy('invested')">Invested</th>
+              <th class="num" onclick="sortBy('current')">Current</th>
+              <th class="num" onclick="sortBy('pnl')">P&L</th>
+              <th class="num">Actions</th>
+            </tr>
+          </thead>
+          <tbody id="holdingsBody"></tbody>
+        </table>
+      </div>
+    </section>
+
+    <section id="tab-transactions" class="card hidden">
+      <div class="toolbar">
+        <strong>Transactions Ledger</strong>
+        <button class="btn-primary" onclick="openTxModal()">+ Add Transaction</button>
+      </div>
+      <div class="table-wrap">
+        <table>
+          <thead>
+            <tr>
+              <th>Date</th><th>Type</th><th>Symbol</th><th>Broker</th>
+              <th class="num">Qty</th><th class="num">Price</th><th class="num">Total</th><th class="num">Action</th>
+            </tr>
+          </thead>
+          <tbody id="txBody"></tbody>
+        </table>
+      </div>
+    </section>
+
+    <section id="tab-history" class="card hidden">
+      <div class="toolbar">
+        <strong>Monthly Valuation Snapshots</strong>
+        <button class="btn-primary" onclick="recordSnapshot()">+ Save Today's Snapshot</button>
+      </div>
+      <div class="table-wrap">
+        <table>
+          <thead>
+            <tr>
+              <th>Month / Date</th><th class="num">Invested</th><th class="num">Portfolio Value</th><th class="num">Gain / Loss</th><th class="num">Action</th>
+            </tr>
+          </thead>
+          <tbody id="historyBody"></tbody>
+        </table>
+      </div>
+    </section>
+  </main>
+
+  <!-- Holding Modal -->
+  <div class="modal-bg" id="holdingModal">
+    <div class="modal">
+      <div class="modal-head">
+        <h3 id="holdingModalTitle">Add Holding</h3>
+        <button class="btn-sm" onclick="closeModal('holdingModal')">✕</button>
+      </div>
+      <form onsubmit="saveHolding(event)" class="form-grid">
+        <input type="hidden" id="hId" />
+        <div><label>Symbol / Ticker</label><input id="hSymbol" required placeholder="e.g. RELIANCE" /></div>
+        <div><label>Name</label><input id="hName" required placeholder="Reliance Industries" /></div>
+        <div>
+          <label>Category</label>
+          <select id="hCategory">
+            <option>Equity</option><option>ETF</option><option>Mutual Fund</option>
+            <option>Gold/Silver</option><option>Debt/FD</option><option>US Equity</option>
+          </select>
+        </div>
+        <div><label>Sector</label><input id="hSector" placeholder="Energy / IT / Metals" value="Diversified" /></div>
+        <div><label>Broker</label><input id="hBroker" placeholder="Zerodha / Groww" value="Zerodha" /></div>
+        <div><label>Quantity</label><input id="hQty" type="number" step="any" required /></div>
+        <div><label>Avg Buy Price</label><input id="hAvg" type="number" step="any" required /></div>
+        <div><label>Current Price (CMP)</label><input id="hCmp" type="number" step="any" required /></div>
+        <div class="form-full"><label>Day Change % (optional)</label><input id="hDay" type="number" step="any" value="0" /></div>
+        <div class="form-full" style="display:flex;gap:8px;justify-content:flex-end;margin-top:6px;">
+          <button type="button" onclick="closeModal('holdingModal')">Cancel</button>
+          <button type="submit" class="btn-primary">Save Holding</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- Transaction Modal -->
+  <div class="modal-bg" id="txModal">
+    <div class="modal">
+      <div class="modal-head">
+        <h3>Log Transaction</h3>
+        <button class="btn-sm" onclick="closeModal('txModal')">✕</button>
+      </div>
+      <form onsubmit="saveTx(event)" class="form-grid">
+        <div><label>Date</label><input id="tDate" type="date" required /></div>
+        <div>
+          <label>Type</label>
+          <select id="tType"><option>BUY</option><option>SELL</option><option>DIVIDEND</option></select>
+        </div>
+        <div><label>Symbol</label><input id="tSymbol" required placeholder="e.g. RELIANCE" /></div>
+        <div><label>Broker</label><input id="tBroker" value="Zerodha" /></div>
+        <div><label>Quantity</label><input id="tQty" type="number" step="any" required /></div>
+        <div><label>Price per Unit</label><input id="tPrice" type="number" step="any" required /></div>
+        <div class="form-full" style="display:flex;gap:8px;justify-content:flex-end;margin-top:6px;">
+          <button type="button" onclick="closeModal('txModal')">Cancel</button>
+          <button type="submit" class="btn-primary">Save Transaction</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- Google Drive Sync & Backup Modal -->
+  <div class="modal-bg" id="driveModal">
+    <div class="modal">
+      <div class="modal-head">
+        <h3>Google Drive Sync & Backup</h3>
+        <button class="btn-sm" onclick="closeModal('driveModal')">✕</button>
+      </div>
+      <label>Google OAuth Client ID</label>
+      <div style="display:flex;gap:6px;margin-bottom:8px;">
+        <input id="clientIdInput" style="flex:1" placeholder="123456-abc.apps.googleusercontent.com" />
+        <button class="btn-green" onclick="connectDrive()">Connect</button>
+      </div>
+      <div class="status-bar" id="driveStatus">Not connected. Origin: <strong id="originLabel"></strong></div>
+      <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-bottom:10px;">
+        <button class="btn-primary" onclick="pushToDrive()">Push to Drive</button>
+        <button onclick="pullFromDrive()">Pull from Drive</button>
+      </div>
+      <label style="display:flex;align-items:center;gap:8px;margin-bottom:12px;color:var(--text);">
+        <input type="checkbox" id="autoSyncChk" onchange="toggleAutoSync()" style="width:auto;" />
+        Auto-sync changes to Google Drive
+      </label>
+      <hr style="border:0;border-top:1px solid var(--border);margin:12px 0;" />
+      <strong style="font-size:13px;display:block;margin-bottom:8px;">Offline Backup / Excel Export</strong>
+      <div style="display:flex;flex-wrap:wrap;gap:6px;">
+        <button onclick="exportCSV()">Export CSV (Excel)</button>
+        <button onclick="exportJSON()">Export JSON</button>
+        <button onclick="document.getElementById('importFile').click()">Import JSON</button>
+        <input type="file" id="importFile" accept=".json" class="hidden" onchange="importJSON(event)" />
+      </div>
+      <p style="font-size:11px;color:var(--muted);margin-top:12px;">
+        Setup: In Google Cloud Console, enable <strong>Google Drive API</strong>, add your Gmail as a Test User under OAuth Consent Screen, and add <strong id="originHelp"></strong> under Authorized JavaScript origins.
+      </p>
+    </div>
+  </div>
+
+  <div class="toast" id="toast"></div>
+
+  <script>
+    const STORAGE_KEY = 'portfoliopulse_v2_data';
+    const DRIVE_FILE = 'PortfolioPulse_Data.json';
+    const USD_RATE = 85;
+    let state = loadState();
+    let sortState = { key: 'current', dir: -1 };
+    let chartRange = 'ALL', allocMode = 'category', perfMode = 'pct';
+    let charts = { growth: null, alloc: null, perf: null };
+    let accessToken = null, tokenClient = null;
+
+    function defaultState() {
+      return {
+        currency: 'INR', theme: 'light', clientId: '', autoSync: false, lastSync: '',
+        holdings: [
+          { id: 'h1', symbol: 'RELIANCE', name: 'Reliance Industries', category: 'Equity', sector: 'Energy', broker: 'Zerodha', qty: 15, avgPrice: 1280, cmp: 1365, dayChange: 1.1 },
+          { id: 'h2', symbol: 'TCS', name: 'Tata Consultancy Services', category: 'Equity', sector: 'IT', broker: 'Zerodha', qty: 6, avgPrice: 3820, cmp: 4090, dayChange: 0.6 },
+          { id: 'h3', symbol: 'NIFTYBEES', name: 'Nippon India Nifty 50 ETF', category: 'ETF', sector: 'Index', broker: 'Groww', qty: 120, avgPrice: 245, cmp: 274, dayChange: 0.4 },
+          { id: 'h4', symbol: 'SILVERBEES', name: 'Nippon Silver ETF', category: 'Gold/Silver', sector: 'Commodities', broker: 'Zerodha', qty: 250, avgPrice: 82, cmp: 94, dayChange: -0.3 },
+          { id: 'h5', symbol: 'GOLDBEES', name: 'Nippon Gold ETF', category: 'Gold/Silver', sector: 'Commodities', broker: 'Groww', qty: 200, avgPrice: 58, cmp: 67, dayChange: 0.5 }
+        ],
+        transactions: [
+          { id: 't1', date: '2026-08-10', type: 'BUY', symbol: 'RELIANCE', broker: 'Zerodha', qty: 15, price: 1280 },
+          { id: 't2', date: '2026-09-05', type: 'BUY', symbol: 'SILVERBEES', broker: 'Zerodha', qty: 250, price: 82 }
+        ],
+        history: [
+          { id: 'm1', label: '2026-06', invested: 65000, value: 68200 },
+          { id: 'm2', label: '2026-07', invested: 75000, value: 79400 },
+          { id: 'm3', label: '2026-08', invested: 88000, value: 93800 },
+          { id: 'm4', label: '2026-09', invested: 96000, value: 103100 },
+          { id: 'm5', label: '2026-10', invested: 100000, value: 108900 },
+          { id: 'm6', label: '2026-11', invested: 103620, value: 114795 }
+        ]
+      };
+    }
+
+    function loadState() {
+      try {
+        const raw = localStorage.getItem(STORAGE_KEY);
+        return raw ? Object.assign(defaultState(), JSON.parse(raw)) : defaultState();
+      } catch (e) { return defaultState(); }
+    }
+
+    function persist(triggerSync = true) {
+      localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
+      if (triggerSync && state.autoSync && accessToken) pushToDrive(true);
+    }
+
+    function fmt(val) {
+      const n = Number(val) || 0;
+      if (state.currency === 'USD') {
+        return new Intl.NumberFormat('en-US', { style: 'currency', currency: 'USD', maximumFractionDigits: 2 }).format(n / USD_RATE);
+      }
+      return new Intl.NumberFormat('en-IN', { style: 'currency', currency: 'INR', maximumFractionDigits: 0 }).format(n);
+    }
+
+    function toast(msg) {
+      const el = document.getElementById('toast');
+      el.textContent = msg; el.style.display = 'block';
+      clearTimeout(el._t); el._t = setTimeout(() => el.style.display = 'none', 2600);
+    }
+
+    function calcTotals() {
+      let invested = 0, current = 0, dayPnL = 0;
+      state.holdings.forEach(h => {
+        const inv = h.qty * h.avgPrice;
+        const cur = h.qty * h.cmp;
+        invested += inv; current += cur;
+        dayPnL += cur * ((Number(h.dayChange) || 0) / 100);
+      });
+      const pnl = current - invested;
+      const pnlPct = invested > 0 ? (pnl / invested) * 100 : 0;
+      return { invested, current, pnl, pnlPct, dayPnL };
+    }
+
+    function renderKPIs() {
+      const t = calcTotals();
+      const cls = t.pnl >= 0 ? 'pos' : 'neg';
+      const dCls = t.dayPnL >= 0 ? 'pos' : 'neg';
+      document.getElementById('kpiGrid').innerHTML = `
+        <div class="card"><div class="kpi-label">Portfolio Value</div><div class="kpi-value">${fmt(t.current)}</div><div class="kpi-sub">${state.holdings.length} holdings</div></div>
+        <div class="card"><div class="kpi-label">Invested Capital</div><div class="kpi-value">${fmt(t.invested)}</div><div class="kpi-sub">Cost basis</div></div>
+        <div class="card"><div class="kpi-label">Unrealized P&L</div><div class="kpi-value ${cls}">${t.pnl >= 0 ? '+' : ''}${fmt(t.pnl)}</div><div class="kpi-sub ${cls}">${t.pnlPct >= 0 ? '+' : ''}${t.pnlPct.toFixed(2)}%</div></div>
+        <div class="card"><div class="kpi-label">Day's Change</div><div class="kpi-value ${dCls}">${t.dayPnL >= 0 ? '+' : ''}${fmt(t.dayPnL)}</div><div class="kpi-sub">Estimated today</div></div>
+      `;
+    }
+
+    function renderCharts() {
+      if (typeof Chart === 'undefined') return;
+      const dark = state.theme === 'dark';
+      const gridColor = dark ? '#1f2937' : '#e2e8f0';
+      const txtColor = dark ? '#cbd5e1' : '#475569';
+
+      // 1. Growth chart
+      let hist = [...state.history];
+      if (chartRange === '6M') hist = hist.slice(-6);
+      if (chartRange === '1Y') hist = hist.slice(-12);
+      if (charts.growth) charts.growth.destroy();
+      charts.growth = new Chart(document.getElementById('growthChart'), {
+        type: 'line',
+        data: {
+          labels: hist.map(x => x.label),
+          datasets: [
+            { label: 'Portfolio', data: hist.map(x => state.currency === 'USD' ? +(x.value / USD_RATE).toFixed(2) : x.value), borderColor: '#2563eb', backgroundColor: 'rgba(37,99,235,.12)', fill: true, tension: .3 },
+            { label: 'Invested', data: hist.map(x => state.currency === 'USD' ? +(x.invested / USD_RATE).toFixed(2) : x.invested), borderColor: '#94a3b8', borderDash: [5,4], fill: false, tension: .3 }
+          ]
+        },
+        options: {
+          responsive: true, maintainAspectRatio: false,
+          plugins: { legend: { labels: { color: txtColor } } },
+          scales: { x: { ticks: { color: txtColor }, grid: { color: gridColor } }, y: { ticks: { color: txtColor }, grid: { color: gridColor } } }
+        }
+      });
+
+      // 2. Allocation chart
+      const groups = {};
+      state.holdings.forEach(h => {
+        const k = h[allocMode] || 'Other';
+        groups[k] = (groups[k] || 0) + (h.qty * h.cmp);
+      });
+      const palette = ['#2563eb','#16a34a','#f59e0b','#8b5cf6','#ec4899','#06b6d4','#ef4444'];
+      if (charts.alloc) charts.alloc.destroy();
+      charts.alloc = new Chart(document.getElementById('allocChart'), {
+        type: 'doughnut',
+        data: {
+          labels: Object.keys(groups),
+          datasets: [{ data: Object.values(groups), backgroundColor: palette, borderWidth: 1 }]
+        },
+        options: {
+          responsive: true, maintainAspectRatio: false,
+          plugins: { legend: { position: 'right', labels: { color: txtColor, boxWidth: 12 } } }
+        }
+      });
+
+      // 3. Performance chart
+      const perfData = state.holdings.map(h => {
+        const inv = h.qty * h.avgPrice, cur = h.qty * h.cmp;
+        const val = perfMode === 'pct' ? (inv > 0 ? ((cur - inv) / inv) * 100 : 0) : (state.currency === 'USD' ? (cur - inv) / USD_RATE : cur - inv);
+        return { label: h.symbol, val: +val.toFixed(2) };
+      }).sort((a, b) => b.val - a.val);
+
+      if (charts.perf) charts.perf.destroy();
+      charts.perf = new Chart(document.getElementById('perfChart'), {
+        type: 'bar',
+        data: {
+          labels: perfData.map(x => x.label),
+          datasets: [{
+            label: perfMode === 'pct' ? 'Return %' : 'P&L',
+            data: perfData.map(x => x.val),
+            backgroundColor: perfData.map(x => x.val >= 0 ? '#16a34a' : '#dc2626'),
+            borderRadius: 6
+          }]
+        },
+        options: {
+          indexAxis: 'y', responsive: true, maintainAspectRatio: false,
+          plugins: { legend: { display: false } },
+          scales: { x: { ticks: { color: txtColor }, grid: { color: gridColor } }, y: { ticks: { color: txtColor }, grid: { display: false } } }
+        }
+      });
+    }
+
+    function renderTables() {
+      const q = (document.getElementById('searchInput').value || '').toLowerCase();
+      const cat = document.getElementById('catFilter').value;
+      const rows = state.holdings.map(h => {
+        const invested = h.qty * h.avgPrice, current = h.qty * h.cmp, pnl = current - invested;
+        const pct = invested > 0 ? (pnl / invested) * 100 : 0;
+        return { ...h, invested, current, pnl, pct };
+      }).filter(h => (cat === 'ALL' || h.category === cat) && (`${h.symbol} ${h.name} ${h.broker} ${h.sector}`).toLowerCase().includes(q))
+        .sort((a, b) => {
+          const av = a[sortState.key], bv = b[sortState.key];
+          return typeof av === 'string' ? av.localeCompare(bv) * sortState.dir : (av - bv) * sortState.dir;
+        });
+
+      document.getElementById('holdingsBody').innerHTML = rows.length ? rows.map(h => `
+        <tr>
+          <td><strong>${h.symbol}</strong><div style="font-size:11px;color:var(--muted)">${h.name}</div></td>
+          <td><span class="badge">${h.category}</span><div style="font-size:11px;color:var(--muted);margin-top:2px;">${h.broker} · ${h.sector}</div></td>
+          <td class="num">${h.qty}</td>
+          <td class="num">${fmt(h.avgPrice)}</td>
+          <td class="num"><input class="cmp-input" type="number" step="any" value="${h.cmp}" onchange="updateCMP('${h.id}', this.value)" /></td>
+          <td class="num">${fmt(h.invested)}</td>
+          <td class="num"><strong>${fmt(h.current)}</strong></td>
+          <td class="num"><span class="${h.pnl >= 0 ? 'pos' : 'neg'}"><strong>${h.pnl >= 0 ? '+' : ''}${fmt(h.pnl)}</strong><div style="font-size:11px">${h.pct >= 0 ? '+' : ''}${h.pct.toFixed(1)}%</div></span></td>
+          <td class="num">
+            <button class="btn-sm" onclick="openHoldingModal('${h.id}')">Edit</button>
+            <button class="btn-sm btn-danger" onclick="deleteHolding('${h.id}')">Del</button>
+          </td>
+        </tr>`).join('') : `<tr><td colspan="9" style="text-align:center;color:var(--muted);padding:20px;">No holdings found. Tap "+ Holding" to add one.</td></tr>`;
+
+      document.getElementById('txBody').innerHTML = state.transactions.length ? state.transactions.map(t => `
+        <tr>
+          <td>${t.date}</td>
+          <td><span class="badge ${t.type === 'BUY' ? 'pos' : t.type === 'SELL' ? 'neg' : ''}">${t.type}</span></td>
+          <td><strong>${t.symbol}</strong></td>
+          <td>${t.broker}</td>
+          <td class="num">${t.qty}</td>
+          <td class="num">${fmt(t.price)}</td>
+          <td class="num"><strong>${fmt(t.qty * t.price)}</strong></td>
+          <td class="num"><button class="btn-sm btn-danger" onclick="deleteTx('${t.id}')">Del</button></td>
+        </tr>`).join('') : `<tr><td colspan="8" style="text-align:center;color:var(--muted);padding:20px;">No transactions recorded yet.</td></tr>`;
+
+      document.getElementById('historyBody').innerHTML = state.history.map(m => {
+        const diff = m.value - m.invested;
+        return `
+        <tr>
+          <td><strong>${m.label}</strong></td>
+          <td class="num">${fmt(m.invested)}</td>
+          <td class="num"><strong>${fmt(m.value)}</strong></td>
+          <td class="num ${diff >= 0 ? 'pos' : 'neg'}">${diff >= 0 ? '+' : ''}${fmt(diff)}</td>
+          <td class="num"><button class="btn-sm btn-danger" onclick="deleteHistory('${m.id}')">Del</button></td>
+        </tr>`;
+      }).join('');
+    }
+
+    function renderAll() {
+      document.documentElement.setAttribute('data-theme', state.theme);
+      document.getElementById('themeBtn').textContent = state.theme === 'dark' ? 'Light' : 'Dark';
+      document.getElementById('currencyBtn').textContent = state.currency === 'INR' ? '₹ INR' : '$ USD';
+      document.getElementById('clientIdInput').value = state.clientId || '';
+      document.getElementById('autoSyncChk').checked = !!state.autoSync;
+      document.getElementById('originLabel').textContent = location.origin;
+      document.getElementById('originHelp').textContent = location.origin;
+      if (state.lastSync) document.getElementById('syncBadge').textContent = 'Synced: ' + state.lastSync;
+      renderKPIs(); renderTables(); renderCharts();
+    }
+
+    function sortBy(key) {
+      sortState.dir = sortState.key === key ? -sortState.dir : -1;
+      sortState.key = key; renderTables();
+    }
+    function setRange(r) {
+      chartRange = r;
+      document.querySelectorAll('#rangePills button').forEach(b => b.classList.toggle('active', b.dataset.r === r));
+      renderCharts();
+    }
+    function setAlloc(a) {
+      allocMode = a;
+      document.querySelectorAll('#allocPills button').forEach(b => b.classList.toggle('active', b.dataset.a === a));
+      renderCharts();
+    }
+    function setPerf(p) {
+      perfMode = p;
+      document.querySelectorAll('#perfPills button').forEach(b => b.
